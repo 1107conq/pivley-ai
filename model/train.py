@@ -13,6 +13,7 @@ The finished model is written to <out>/model.
 import argparse
 import json
 import math
+import os
 import time
 from contextlib import nullcontext
 from dataclasses import replace
@@ -144,7 +145,8 @@ def main():
         print(f"Resuming from step {step:,}")
 
     # Mixed precision on GPUs. Older GPUs without bfloat16 use float16 with loss scaling.
-    use_bf16 = device == "cuda" and torch.cuda.is_bf16_supported()
+    # Emulated bfloat16 (on a T4, for example) is slow, so only use it where the GPU has it.
+    use_bf16 = device == "cuda" and torch.cuda.is_bf16_supported(including_emulation=False)
     dtype = torch.bfloat16 if use_bf16 else torch.float16
     autocast = torch.autocast("cuda", dtype=dtype) if device == "cuda" else nullcontext()
     scaler = torch.amp.GradScaler("cuda", enabled=device == "cuda" and not use_bf16)
@@ -157,8 +159,11 @@ def main():
     print(f"Plan: {total_steps:,} steps of {tokens_per_step:,} tokens")
 
     def save():
+        # Write to a temporary file first, so a disconnect mid-save can't ruin the last good checkpoint.
+        partial = checkpoint_path.with_suffix(".partial")
         torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(), "step": step,
-                    "total_steps": total_steps, "config": config.to_dict()}, checkpoint_path)
+                    "total_steps": total_steps, "config": config.to_dict()}, partial)
+        os.replace(partial, checkpoint_path)
 
     model.train()
     started, tokens_done = time.time(), 0

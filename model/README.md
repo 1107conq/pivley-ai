@@ -25,7 +25,12 @@ Ways to make it better, roughly from least to most effort:
 
 ## The three steps
 
-Training needs a GPU. [Kaggle](https://www.kaggle.com/) gives about 30 free GPU hours a week, and `train_on_kaggle.ipynb` runs every step there. To run the steps yourself:
+Training needs a GPU. Two notebooks run every step on a free one:
+
+- **Google Colab**: [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/1107conq/pivley-ai/blob/main/model/train_on_colab.ipynb). Works with any Google account. Progress is saved to your Google Drive, so after a disconnect you run it again and it carries on.
+- **Kaggle**: `train_on_kaggle.ipynb`. Kaggle gives about 30 GPU hours a week, but new accounts have to wait before they can run notebooks.
+
+To run the steps yourself:
 
 ```bash
 pip install -r requirements.txt

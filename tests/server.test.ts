@@ -155,3 +155,56 @@ describe("POST /api/chat", () => {
     expect(statuses[15]).toBe(429);
   });
 });
+
+describe("OpenAI-compatible providers", () => {
+  let server: Server;
+  let base: string;
+  let received: any;
+
+  beforeAll(async () => {
+    server = createServer(async (req, res) => {
+      let raw = "";
+      for await (const chunk of req) raw += chunk;
+      received = { url: req.url, body: JSON.parse(raw), headers: req.headers };
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      const chunk = (delta: object, finish_reason: string | null = null) =>
+        res.write(`data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", created: 1, model: "pivley",
+          choices: [{ index: 0, delta, finish_reason }] })}\n\n`);
+      chunk({ role: "assistant", content: "" });
+      chunk({ content: "Hi " });
+      chunk({ content: "there" });
+      chunk({}, "length");
+      res.end("data: [DONE]\n\n");
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  });
+  afterAll(() => void server.close());
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("prefers Pivley's own model and needs its key", () => {
+    const env = { PIVLEY_MODEL_URL: "https://x.hf.space/v1", PIVLEY_API_KEY: "p", ANTHROPIC_API_KEY: "a" };
+    const r = resolveProvider(env);
+    expect([r.provider.maker, r.baseURL, r.apiKey, r.model]).toEqual(["Pivley", "https://x.hf.space/v1", "p", "pivley"]);
+    expect(() => resolveProvider({ ...env, PIVLEY_API_KEY: "" })).toThrow("PIVLEY_API_KEY");
+    expect(() => resolveProvider({ AI_PROVIDER: "pivley", PIVLEY_API_KEY: "p" })).toThrow("PIVLEY_MODEL_URL");
+    expect(resolveProvider({ ...env, AI_PROVIDER: "anthropic" }).provider.maker).toBe("Anthropic");
+  });
+
+  it("streams a reply from the Pivley model server", async () => {
+    for (const k of ["AI_PROVIDER", "AI_MODEL", "ANTHROPIC_API_KEY"]) vi.stubEnv(k, "");
+    vi.stubEnv("PIVLEY_MODEL_URL", base);
+    vi.stubEnv("PIVLEY_API_KEY", "pk");
+    const res = await POST(new Request("http://pivley.test/api/chat", {
+      method: "POST",
+      headers: { host: "pivley.test", "x-forwarded-for": "10.9.9.9" },
+      body: JSON.stringify({ messages: [user("hi")] }),
+    }));
+    const out: StreamEvent[] = [];
+    for await (const e of readEvents(res.body!)) out.push(e);
+    expect(out).toEqual([{ type: "text", text: "Hi " }, { type: "text", text: "there" }, { type: "truncated" }, { type: "done" }]);
+    expect(received.url).toBe("/v1/chat/completions");
+    expect(received.headers.authorization).toBe("Bearer pk");
+    expect(received.body).toMatchObject({ model: "pivley", stream: true, messages: [{ role: "system" }, user("hi")] });
+  });
+});

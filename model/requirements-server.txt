@@ -1,0 +1,6 @@
+# For the model server. The Dockerfile installs a CPU-only PyTorch separately.
+fastapi>=0.115
+uvicorn[standard]>=0.30
+tokenizers>=0.20,<1  # 1.0 dropped tokenizer training
+numpy
+huggingface_hub

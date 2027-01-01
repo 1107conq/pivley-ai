@@ -30,6 +30,9 @@ function describe(error: unknown): string {
     return "Pivley's AI key was rejected. The site owner needs to check it.";
   }
   if (status === 429) return "Pivley is very busy right now. Wait a moment, then try again.";
+  if (status === 502 || status === 503) {
+    return "Pivley's AI is starting up or busy. Wait a minute, then try again.";
+  }
   if (status === 400 || status === 404) {
     return "The AI service didn't accept this request. Try a new chat. If that fails too, the site owner needs to check the AI settings.";
   }
@@ -66,7 +69,7 @@ export async function POST(request: Request) {
     return fail(503, "Pivley isn't connected to an AI service yet. The site owner needs to add an API key.");
   }
 
-  const { provider, apiKey, model } = resolved;
+  const { provider, apiKey, baseURL, model } = resolved;
   const abort = new AbortController();
   request.signal.addEventListener("abort", () => abort.abort());
   const encoder = new TextEncoder();
@@ -78,6 +81,7 @@ export async function POST(request: Request) {
       try {
         const events = provider.stream({
           apiKey,
+          baseURL,
           model,
           system: systemPrompt(provider.maker),
           messages: trimHistory(messages),

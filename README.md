@@ -1,6 +1,6 @@
 # Pivley
 
-The AI chat website for [pivley.com](https://pivley.com). Answers stream in as they're written, with formatted code, tables and math. People can keep several chats, stop or redo an answer, and use it on a phone or in dark mode.
+The AI chat website for [pivley.com](https://pivley.com), and Pivley's own language model, built from scratch in PyTorch in [`model/`](model/README.md). Answers stream in as they're written, with formatted code, tables and math. People can keep several chats, stop or redo an answer, and use it on a phone or in dark mode.
 
 ## Put it online with Vercel
 
@@ -19,12 +19,16 @@ Anyone who opens the site can use it, and every answer is charged to your API ke
 
 ## Choose the AI
 
+The site can answer with Pivley's own model or with a hosted AI. To train and host Pivley's model, follow [`model/README.md`](model/README.md). It is much weaker than the hosted options, so read what to expect there first.
+
 | Setting | What it does |
 | --- | --- |
+| `PIVLEY_MODEL_URL` | Uses Pivley's own model, served from this address. Takes priority over the keys below |
+| `PIVLEY_API_KEY` | The password of Pivley's model server |
 | `ANTHROPIC_API_KEY` | Uses Claude (`claude-opus-5-6` by default) |
 | `OPENAI_API_KEY` | Uses OpenAI (`gpt-6.2-sol` by default) |
 | `GEMINI_API_KEY` | Uses Google Gemini (`gemini-3.8-flash` by default) |
-| `AI_PROVIDER` | `anthropic`, `openai` or `gemini`. Only needed if you set more than one key |
+| `AI_PROVIDER` | `pivley`, `anthropic`, `openai` or `gemini`. Only needed to pick one when several are set up |
 | `AI_MODEL` | Uses another model from the same provider. `claude-haiku-5-5` costs far less than the default |
 
 On Claude Opus and Sonnet 5.5 and later, if the model's safety checks decline a message, the request is automatically retried on another Claude model (`fallbacks` in `lib/providers/anthropic.ts`). Claude Opus 5.6 requires Anthropic to keep request data for 30 days.
@@ -45,4 +49,4 @@ cp .env.example .env.local   # then add your key
 npm run dev                  # http://localhost:3000
 ```
 
-`npm test` runs the server tests and `npm run typecheck` checks types. Neither needs an API key.
+`npm test` runs the server tests and `npm run typecheck` checks types. Neither needs an API key. The model's tests are in `model/tests`.

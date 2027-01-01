@@ -3,13 +3,13 @@ import { MAX_OUTPUT_TOKENS, type Provider } from "./types";
 
 /** Works for OpenAI and for any service with an OpenAI-compatible API. */
 function openAICompatible(
-  options: Omit<Provider, "stream"> & { baseURL: string },
+  options: Omit<Provider, "stream"> & { baseURL?: string },
 ): Provider {
   const { baseURL, ...provider } = options;
   return {
     ...provider,
-    async *stream({ apiKey, model, system, messages, signal }) {
-      const client = new OpenAI({ apiKey, baseURL });
+    async *stream({ apiKey, model, system, messages, signal, baseURL: url }) {
+      const client = new OpenAI({ apiKey, baseURL: url ?? baseURL });
       const stream = await client.chat.completions.create(
         {
           model,
@@ -29,6 +29,14 @@ function openAICompatible(
     },
   };
 }
+
+/** Pivley's own model, trained from scratch (see model/README.md). */
+export const pivley = openAICompatible({
+  maker: "Pivley",
+  keyName: "PIVLEY_API_KEY",
+  urlName: "PIVLEY_MODEL_URL",
+  defaultModel: "pivley",
+});
 
 export const openai = openAICompatible({
   maker: "OpenAI",
